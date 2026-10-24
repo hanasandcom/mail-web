@@ -4,7 +4,7 @@ Standalone webmail for [mail.hanasand.com](https://mail.hanasand.com). The Hanas
 
 ## Architecture
 
-- `packages/mail-ui/` contains the shared React workspace, message reader, composer, mailbox controls, and API contract.
+- The published `hanasand` package supplies the shared React workspace, message reader, composer, mailbox controls, API contract, and dashboard chrome.
 - `src/` contains the standalone Next.js app and browser Mail API client. Unauthenticated users sign in at Identity and return to Mail after authentication.
 - `api/` contains the dedicated Fastify Mail API. It validates sessions with Identity, reads the existing PostgreSQL account/mail data, and talks to Stalwart over the private mail network.
 - `mail-server` runs Stalwart and the SMTP relay. It does not host the webmail interface or browser API.
