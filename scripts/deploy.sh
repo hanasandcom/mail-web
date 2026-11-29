@@ -7,7 +7,7 @@ if [[ $# != 0 ]]; then echo 'Usage: scripts/deploy.sh [--api-only]' >&2; exit 2;
 
 repo_root="$(git rev-parse --show-toplevel)"
 revision="$(git -C "$repo_root" rev-parse HEAD)"
-config="${HANASAND_MAIL_NGINX_CONFIG:-/home/hanasand/openresty-release/nginx/conf.d/default.conf}"
+config="${HANASAND_MAIL_NGINX_CONFIG:-/home/hanasand/openresty/nginx/conf.d/default.conf}"
 production_env="${HANASAND_MAIL_API_ENV_FILE:-/home/hanasand/hanasand/.env}"
 container="hanasand_mail_ui"
 candidate="hanasand_mail_ui_candidate"
