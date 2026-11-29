@@ -60,3 +60,6 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; min-height: 100%; width: 100%; }
 body { background: var(--ui-canvas); color: var(--ui-text); font-family: var(--font-sans); }
+
+/* The standalone UI uses the published shared package until its next release. */
+#mail-toolbar [data-mail-counts] > span:nth-child(2) { display: none; }

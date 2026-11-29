@@ -36,15 +36,20 @@ export async function applyMailRules(params: {
 
     const rules = await listMailRules(params.userId)
     const activeRules = rules.filter(rule => rule.enabled && rule.criteria.contains.trim())
-    if (!activeRules.length) {
-        return
-    }
 
     const inboxMessages = await listInboxMessagesForFiltering(params.username, params.password, params.inboxMailboxId)
     for (const summary of inboxMessages) {
         const message = await getMessage(params.username, params.password, summary.id)
         if (!message) {
             continue
+        }
+
+        if (isObviousContactSpam(message)) {
+            const junkMailboxId = params.junkMailboxId || await ensureMailbox(params.username, params.password, 'Junk', 'junk')
+            if (junkMailboxId) {
+                await moveMessage(params.username, params.password, message.id, junkMailboxId, { '$junk': true })
+                continue
+            }
         }
 
         for (const rule of activeRules) {
@@ -65,6 +70,24 @@ export async function applyMailRules(params: {
             }
         }
     }
+}
+
+export function isObviousContactSpam(message: NonNullable<Awaited<ReturnType<typeof getMessage>>>) {
+    // The contact attribution is applied only after the saved ticket and original
+    // system message agree. Never classify a forged display name on its own.
+    const from = message.from[0]
+    if (message.from.length !== 1 || !from?.name?.endsWith(' (via contact form; unverified)')) return false
+    const name = from.name.slice(0, -' (via contact form; unverified)'.length)
+    const subject = message.subject.replace(/^\[HS-\d{8}-[A-F0-9]{8}\] /, '')
+    if (subject === message.subject) return false
+    return looksGenerated(name) && looksGenerated(subject)
+}
+
+function looksGenerated(value: string) {
+    return /^[A-Za-z]{12,32}$/.test(value)
+        && /[a-z]/.test(value)
+        && /[A-Z]/.test(value)
+        && (value.match(/[a-z][A-Z]|[A-Z][a-z]/g)?.length || 0) >= 5
 }
 
 type MailRuleRun = Parameters<typeof applyMailRules>[0]
