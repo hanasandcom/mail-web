@@ -1,6 +1,7 @@
-import { expect, mock, test } from 'bun:test'
+import { beforeEach, expect, mock, test } from 'bun:test'
 
 const messageReads: string[] = []
+beforeEach(() => { messageReads.length = 0 })
 const mailboxSession = { apiUrl: 'https://mail.example.test/jmap' }
 const access = {
     targetUser: 'actor', username: 'mail-user', password: 'secret', address: 'actor@example.test',
