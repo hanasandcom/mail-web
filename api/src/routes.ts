@@ -7,6 +7,7 @@ import postMailbox from './handlers/mail/postMailbox.ts'
 import postMailFilter from './handlers/mail/postFilter.ts'
 import deleteMailFilter from './handlers/mail/deleteFilter.ts'
 import getMailBlob from './handlers/mail/getBlob.ts'
+import getMailImagePreview from './handlers/mail/getImagePreview.ts'
 import getMailMessageReputation from './handlers/mail/getMessageReputation.ts'
 import { getSupportInbox, postSupportMail } from './handlers/internal/supportMail.ts'
 
@@ -20,6 +21,7 @@ export async function registerMailRoutes(app: FastifyInstance) {
     app.post('/mail/filters', postMailFilter)
     app.delete('/mail/filters/:id', deleteMailFilter)
     app.get('/mail/blob/:mailboxUser/:blobId/:name', getMailBlob)
+    app.get('/mail/image-preview/:mailboxUser/:blobId/:name', getMailImagePreview)
     app.get('/internal/support/mail/inbox', getSupportInbox)
     app.post('/internal/support/mail/send', postSupportMail)
 }
