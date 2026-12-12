@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import type { LucideIcon } from 'lucide-react'
-import { Header, Sidebar } from 'hanasand'
+import { Header } from 'hanasand'
 import {
     Activity, AlarmClockCheck, BookOpen, ChevronDown, Code2, FileJson, FolderKanban,
     Gauge, House, ListFilter, Mail, Menu, Network, Radar, Search, Server, ShieldAlert,
@@ -96,9 +96,7 @@ export default async function MailAppChrome({ children }: { children: React.Reac
             />
         </div>
         <MailSidebarLayout sidebar={
-            <Sidebar aria-label='Dashboard sidebar' className='site-chrome dashboard-sidebar-sticky hidden min-h-0 overflow-y-auto rounded-lg border border-ui-border bg-ui-panel p-2 text-ui-text shadow-sm shadow-ui-canvas/10 lg:block lg:w-72'>
-                <MailDashboardNavigation />
-            </Sidebar>
+            <MailDashboardNavigation />
         }>{children}</MailSidebarLayout>
     </div>
 }
