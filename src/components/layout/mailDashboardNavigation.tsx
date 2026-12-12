@@ -60,7 +60,7 @@ export default function MailDashboardNavigation() {
         return () => { controller.abort(); window.removeEventListener('focus', load) }
     }, [])
     if (collapsed) return <button type='button' onClick={() => setCollapsed(false)} aria-label='Expand sidebar' title='Expand sidebar' aria-expanded={false} aria-controls='mail-dashboard-navigation' className='grid h-10 w-10 place-items-center rounded-lg border border-ui-border bg-ui-panel text-ui-muted hover:bg-ui-raised hover:text-ui-text'><PanelLeftOpen className='h-4 w-4' /></button>
-    return <aside id='mail-dashboard-navigation' aria-label='Dashboard sidebar' className='site-chrome dashboard-sidebar-sticky hidden min-h-0 w-full overflow-y-auto rounded-lg border border-ui-border bg-ui-panel p-2 text-ui-text shadow-sm shadow-ui-canvas/10 lg:block lg:w-58'>
+    return <aside id='mail-dashboard-navigation' aria-label='Dashboard sidebar' style={{ marginTop: '2rem', maxHeight: 'calc(100% - 3rem)' }} className='site-chrome dashboard-sidebar-sticky hidden min-h-0 w-full overflow-y-auto rounded-lg border border-ui-border bg-ui-panel p-2 text-ui-text shadow-sm shadow-ui-canvas/10 lg:block lg:w-58'>
         <div className='mb-2 flex items-center justify-between px-2'>
             <a href='https://hanasand.com/dashboard' aria-label='Home' title='Home' className='grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ui-muted hover:bg-ui-raised hover:text-ui-text'><House className='h-4 w-4' /></a>
             <div className='flex shrink-0 items-center'>
