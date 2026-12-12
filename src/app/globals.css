@@ -61,5 +61,24 @@
 html, body { height: 100%; margin: 0; min-height: 100%; width: 100%; }
 body { background: var(--ui-canvas); color: var(--ui-text); font-family: var(--font-sans); }
 
+.dashboard-sidebar-sticky {
+  position: relative;
+  align-self: start;
+  max-height: calc(100dvh - 5.5rem);
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+@media (min-width: 1024px) {
+  .dashboard-sidebar-sticky {
+    margin-top: 1rem;
+    max-height: calc(100% - 2rem);
+  }
+}
+
+.dashboard-sidebar-sticky::-webkit-scrollbar { display: none; }
+
 /* The standalone UI uses the published shared package until its next release. */
 #mail-toolbar [data-mail-counts] > span:nth-child(2) { display: none; }
