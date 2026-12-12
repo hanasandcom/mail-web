@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, AlarmClockCheck, BookOpen, ChevronDown, ChevronsUp, Code2, FolderKanban, House, ListFilter, Mail, Search, Server, ShieldAlert, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { Activity, AlarmClockCheck, BookOpen, ChevronDown, ChevronsUp, Code2, FolderKanban, House, ListFilter, Mail, PanelLeftClose, PanelLeftOpen, Search, Server, ShieldAlert, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
 
 type Item = { label: string, href?: string, items?: Item[] }
 const endpoint = 'https://hanasand.com/api/dashboard-navigation'
@@ -24,6 +24,7 @@ export default function MailDashboardNavigation() {
     const [failed, setFailed] = useState(false)
     const [searchOpen, setSearchOpen] = useState(false)
     const [query, setQuery] = useState('')
+    const [collapsed, setCollapsed] = useState(false)
     const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['Communication']))
     const searchInput = useRef<HTMLInputElement>(null)
     const links = useMemo(() => {
@@ -58,12 +59,14 @@ export default function MailDashboardNavigation() {
         window.addEventListener('focus', load)
         return () => { controller.abort(); window.removeEventListener('focus', load) }
     }, [])
-    return <aside aria-label='Dashboard sidebar' className='site-chrome dashboard-sidebar-sticky hidden min-h-0 w-full overflow-y-auto rounded-lg border border-ui-border bg-ui-panel p-2 text-ui-text shadow-sm shadow-ui-canvas/10 lg:block lg:w-58'>
+    if (collapsed) return <button type='button' onClick={() => setCollapsed(false)} aria-label='Expand sidebar' title='Expand sidebar' aria-expanded={false} aria-controls='mail-dashboard-navigation' className='grid h-10 w-10 place-items-center rounded-lg border border-ui-border bg-ui-panel text-ui-muted hover:bg-ui-raised hover:text-ui-text'><PanelLeftOpen className='h-4 w-4' /></button>
+    return <aside id='mail-dashboard-navigation' aria-label='Dashboard sidebar' className='site-chrome dashboard-sidebar-sticky hidden min-h-0 w-full overflow-y-auto rounded-lg border border-ui-border bg-ui-panel p-2 text-ui-text shadow-sm shadow-ui-canvas/10 lg:block lg:w-58'>
         <div className='mb-2 flex items-center justify-between px-2'>
             <a href='https://hanasand.com/dashboard' aria-label='Home' title='Home' className='grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ui-muted hover:bg-ui-raised hover:text-ui-text'><House className='h-4 w-4' /></a>
             <div className='flex shrink-0 items-center'>
                 {expanded.size > 0 && <button type='button' onClick={() => setExpanded(new Set())} aria-label='Collapse all menus' title='Collapse all menus' className='grid h-10 w-10 place-items-center rounded-lg text-ui-muted hover:bg-ui-raised hover:text-ui-text'><ChevronsUp className='h-4 w-4' /></button>}
                 <button type='button' onClick={() => { const opening = !searchOpen; setSearchOpen(opening); setQuery(''); if (opening) requestAnimationFrame(() => searchInput.current?.focus()) }} aria-label={searchOpen ? 'Close page search' : 'Find a page'} title={searchOpen ? 'Close page search' : 'Find a page'} className='grid h-10 w-10 place-items-center rounded-lg text-ui-muted hover:bg-ui-raised hover:text-ui-text'><Search className='h-4 w-4' /></button>
+                <button type='button' onClick={() => setCollapsed(true)} aria-label='Collapse sidebar' title='Collapse sidebar' aria-expanded={true} aria-controls='mail-dashboard-navigation' className='grid h-10 w-10 place-items-center rounded-lg text-ui-muted hover:bg-ui-raised hover:text-ui-text'><PanelLeftClose className='h-4 w-4' /></button>
             </div>
         </div>
         {searchOpen && <div className='relative mb-2'><Search className='pointer-events-none absolute left-2 top-3 h-4 w-4 text-ui-muted' /><input ref={searchInput} type='search' aria-label='Find a page' placeholder='Find a page…' value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setQuery(''); setSearchOpen(false) } }} className='h-10 w-full min-w-0 rounded-md border border-ui-border bg-ui-canvas pl-8 pr-2 text-sm text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-ui-primary' /></div>}
