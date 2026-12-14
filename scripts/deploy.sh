@@ -292,14 +292,37 @@ wait_for_mail_status() {
     return 1
 }
 if [[ "$ui_only" == true ]]; then
-    route_port="$port"
     route_label='Mail web'
 else
-    route_port="$api_port"
     route_label='Mail API'
 fi
-if ! docker exec openresty /usr/local/openresty/bin/openresty -T 2>&1 \
-    | grep -F "proxy_pass http://127.0.0.1:${route_port};" >/dev/null; then
+if [[ "$ui_only" == true ]]; then
+    route_loaded=false
+    if python3 - "$config" "$port" <<'PYROUTE'
+from pathlib import Path
+import re, sys
+text = Path(sys.argv[1]).read_text()
+matches = []
+for start in re.finditer(r'(?m)^server\s*\{', text):
+    depth = 0
+    for index in range(start.end() - 1, len(text)):
+        depth += text[index] == '{'
+        depth -= text[index] == '}'
+        if depth == 0:
+            block = text[start.start():index + 1]
+            if re.search(r'(?m)^\s*server_name\s+mail\.hanasand\.com\s*;', block): matches.append(block)
+            break
+if len(matches) != 1: raise SystemExit(1)
+root = re.search(r'(?ms)^\s*location\s+/\s*\{.*?^\s*\}', matches[0])
+if not root or not re.search(rf'(?m)^\s*proxy_pass\s+http://127\.0\.0\.1:{re.escape(sys.argv[2])}\s*;', root.group(0)): raise SystemExit(1)
+PYROUTE
+    then route_loaded=true; fi
+else
+    route_loaded=false
+    if docker exec openresty /usr/local/openresty/bin/openresty -T 2>&1 \
+        | grep -F "proxy_pass http://127.0.0.1:${api_port};" >/dev/null; then route_loaded=true; fi
+fi
+if [[ "$route_loaded" != true ]]; then
     echo "OpenResty did not load the candidate ${route_label} route; rolling back." >&2
     cp -p "$backup" "$config"
     docker exec openresty /usr/local/openresty/bin/openresty -t >/dev/null
