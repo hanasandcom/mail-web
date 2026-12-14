@@ -416,7 +416,7 @@ fi
 if [[ "$api_only" != true ]]; then
     docker rm -f "$container" >/dev/null 2>&1 || true
     docker rename "${container}_next" "$container"
-    if [[ "$active_api_port" != 0 ]]; then
+    if [[ "$active_api_port" != 0 && "$ui_only" != true ]]; then
         old_api_project="hanasand-mail-api-${active_api_port}"
         sleep 5
         old_api_ipv4_address="$(awk -F= -v key="MAIL_API_IPV4_ADDRESS_${active_api_port}" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$production_env")"
