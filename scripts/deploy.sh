@@ -2,8 +2,10 @@
 set -euo pipefail
 
 api_only=false
+ui_only=false
 if [[ ${1:-} == --api-only ]]; then api_only=true; shift; fi
-if [[ $# != 0 ]]; then echo 'Usage: scripts/deploy.sh [--api-only]' >&2; exit 2; fi
+if [[ ${1:-} == --ui-only ]]; then ui_only=true; shift; fi
+if [[ $# != 0 || ( "$api_only" == true && "$ui_only" == true ) ]]; then echo 'Usage: scripts/deploy.sh [--api-only|--ui-only]' >&2; exit 2; fi
 
 repo_root="$(git rev-parse --show-toplevel)"
 revision="$(git -C "$repo_root" rev-parse HEAD)"
@@ -40,14 +42,16 @@ if [[ -n "$(git -C "$repo_root" status --porcelain)" ]]; then
     echo 'The mail app checkout must be clean before deployment.' >&2
     exit 1
 fi
-if [[ ! -f "$production_env" || ! -f "$api_compose" ]]; then
+if [[ "$ui_only" != true && ( ! -f "$production_env" || ! -f "$api_compose" ) ]]; then
     echo 'Mail API production configuration is missing.' >&2
     exit 1
 fi
-browser_reputation_token="$(awk -F= '$1 == "BROWSER_REPUTATION_LOOKUP_TOKEN" { sub(/^[^=]*=/, ""); print; exit }' "$production_env")"
-if [[ ! "$browser_reputation_token" =~ ^[a-f0-9]{64}$ ]]; then
-    echo 'Set BROWSER_REPUTATION_LOOKUP_TOKEN to the matching Browser service secret in the Mail API environment.' >&2
-    exit 1
+if [[ "$ui_only" != true ]]; then
+    browser_reputation_token="$(awk -F= '$1 == "BROWSER_REPUTATION_LOOKUP_TOKEN" { sub(/^[^=]*=/, ""); print; exit }' "$production_env")"
+    if [[ ! "$browser_reputation_token" =~ ^[a-f0-9]{64}$ ]]; then
+        echo 'Set BROWSER_REPUTATION_LOOKUP_TOKEN to the matching Browser service secret in the Mail API environment.' >&2
+        exit 1
+    fi
 fi
 
 if [[ "$api_only" != true ]]; then
@@ -107,12 +111,14 @@ if [[ "$api_only" == true && "$active_api_port" != 8085 && "$active_api_port" !=
 fi
 if [[ "$active_port" == 3010 ]]; then port=3011; else port=3010; fi
 if [[ "$active_api_port" == 8085 ]]; then api_port=8086; else api_port=8085; fi
-api_ipv4_address="$(awk -F= -v key="MAIL_API_IPV4_ADDRESS_${api_port}" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$production_env")"
-if [[ ! "$api_ipv4_address" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
-    echo "Set MAIL_API_IPV4_ADDRESS_${api_port} to an unused address on the mail Docker network." >&2
-    exit 1
+if [[ "$ui_only" != true ]]; then
+    api_ipv4_address="$(awk -F= -v key="MAIL_API_IPV4_ADDRESS_${api_port}" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$production_env")"
+    if [[ ! "$api_ipv4_address" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+        echo "Set MAIL_API_IPV4_ADDRESS_${api_port} to an unused address on the mail Docker network." >&2
+        exit 1
+    fi
+    api_project="hanasand-mail-api-${api_port}"
 fi
-api_project="hanasand-mail-api-${api_port}"
 compose_api_for() {
     local port="$1" address="$2" project="$3"
     shift 3
@@ -123,6 +129,7 @@ compose_api() {
     compose_api_for "$api_port" "$api_ipv4_address" "$api_project" "$@"
 }
 
+if [[ "$ui_only" != true ]]; then
 compose_api build
 compose_api up -d --no-build --wait
 api_container="$(compose_api ps -q mail-api)"
@@ -180,11 +187,14 @@ if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8183/ready 
     compose_api down >/dev/null 2>&1 || true
     exit 1
 fi
+fi
 if [[ "$api_only" != true ]]; then
+    if [[ "$ui_only" != true ]]; then
     if ! docker exec "$api_container" bun run provision:shared-mailboxes; then
         echo 'Shared Mailboxes could not be provisioned and verified; keeping the current Mail API active.' >&2
         compose_api down >/dev/null 2>&1 || true
         exit 1
+    fi
     fi
 
     docker rm -f "$candidate" >/dev/null
@@ -200,11 +210,12 @@ fi
 backup="$(mktemp "${config}.mail-backup.XXXXXX")"
 cp -p "$config" "$backup"
 config_changed=true
-python3 - "$config" "$port" "$api_port" "$api_only" "$active_api_port" <<'PY'
+python3 - "$config" "$port" "$api_port" "$api_only" "$active_api_port" "$ui_only" <<'PY'
 from pathlib import Path
 import re, sys
 path, port, api_port = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 api_only = sys.argv[4] == 'true'
+ui_only = sys.argv[6] == 'true'
 text = path.read_text()
 matches = []
 for start in re.finditer(r'(?m)^server\s*\{', text):
@@ -218,6 +229,16 @@ for start in re.finditer(r'(?m)^server\s*\{', text):
             break
 if len(matches) != 1: raise SystemExit('Expected exactly one mail.hanasand.com server block.')
 start, end, block = matches[0]
+if ui_only:
+    root = re.compile(r'(?ms)^\s*location\s+/\s*\{.*?^\s*\}')
+    def update_root(match):
+        updated, count = re.subn(r'(?m)(^\s*proxy_pass\s+http://127\.0\.0\.1:)\d+(\s*;)', rf'\g<1>{port}\g<2>', match.group(0))
+        if count != 1: raise SystemExit('Expected one web upstream in the Mail root route.')
+        return updated
+    updated, count = root.subn(update_root, block)
+    if count != 1: raise SystemExit('Expected exactly one root location in the mail server block.')
+    path.write_text(text[:start] + updated + text[end:])
+    raise SystemExit(0)
 if api_only:
     for route in (r'/api/mail/',):
         pattern = rf'(?m)(^\s*location\s+\^~\s+{re.escape(route)}\s*\{{[^}}]*?proxy_pass\s+http://127\.0\.0\.1:){re.escape(sys.argv[5])}(\s*;)'
@@ -270,9 +291,16 @@ wait_for_mail_status() {
     done
     return 1
 }
+if [[ "$ui_only" == true ]]; then
+    route_port="$port"
+    route_label='Mail web'
+else
+    route_port="$api_port"
+    route_label='Mail API'
+fi
 if ! docker exec openresty /usr/local/openresty/bin/openresty -T 2>&1 \
-    | grep -F "proxy_pass http://127.0.0.1:${api_port};" >/dev/null; then
-    echo 'OpenResty did not load the candidate Mail API route; rolling back.' >&2
+    | grep -F "proxy_pass http://127.0.0.1:${route_port};" >/dev/null; then
+    echo "OpenResty did not load the candidate ${route_label} route; rolling back." >&2
     cp -p "$backup" "$config"
     docker exec openresty /usr/local/openresty/bin/openresty -t >/dev/null
     docker exec openresty /usr/local/openresty/bin/openresty -s reload >/dev/null
@@ -295,7 +323,7 @@ if [[ "$mail_route_ready" != true ]]; then
     if [[ "$api_only" != true ]]; then docker rm -f "${container}_next" >/dev/null 2>&1 || true; fi
     exit 1
 fi
-if ! wait_for_mail_status 401 https://mail.hanasand.com:8443/api/mail/overview; then
+if [[ "$ui_only" != true ]] && ! wait_for_mail_status 401 https://mail.hanasand.com:8443/api/mail/overview; then
     api_status="$(curl_local_mail --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' https://mail.hanasand.com:8443/api/mail/overview || true)"
     api_response_headers="$(curl_local_mail --silent --show-error --max-time 5 --dump-header - --output /dev/null https://mail.hanasand.com:8443/api/mail/overview || true)"
     echo "Dedicated Mail API route returned HTTP ${api_status:-no response}; response headers follow; rolling back." >&2
@@ -330,7 +358,7 @@ if [[ "$mail_root_redirect" != 307\ https://identity.hanasand.com/login\?* ]] \
     exit 1
 fi
 identity_url=https://mail.hanasand.com:8443/api/auth/sessions
-if ! wait_for_mail_status 401 "$identity_url"; then
+if [[ "$ui_only" != true ]] && ! wait_for_mail_status 401 "$identity_url"; then
     identity_status="$(curl_local_mail --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "$identity_url" || true)"
     echo "Mail host Identity route returned HTTP ${identity_status:-no response}, expected 401 for an unauthenticated role lookup; rolling back." >&2
     cp -p "$backup" "$config"
@@ -353,7 +381,7 @@ for attempt in $(seq 1 20); do
     fi
     sleep 1
 done
-if [[ "$cors_allowed" != true ]]; then
+if [[ "$ui_only" != true && "$cors_allowed" != true ]]; then
     echo 'Mail API CORS did not allow the Hanasand dashboard; rolling back.' >&2
     cp -p "$backup" "$config"
     docker exec openresty /usr/local/openresty/bin/openresty -t >/dev/null
@@ -376,6 +404,8 @@ finished=true
 config_changed=false
 if [[ "$api_only" == true ]]; then
     printf 'Deployed %s: dedicated Mail API is live; UI unchanged, previous API retained on port %s; rollback config %s.\n' "$revision" "$active_api_port" "$backup"
+elif [[ "$ui_only" == true ]]; then
+    printf 'Deployed %s: standalone mail UI is live; API routes unchanged; rollback config %s.\n' "$revision" "$backup"
 else
     printf 'Deployed %s: standalone mail UI and dedicated Mail API are live on mail.hanasand.com.\n' "$revision"
 fi
