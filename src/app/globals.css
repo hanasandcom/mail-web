@@ -1,8 +1,4 @@
 @import 'tailwindcss';
-/* The production bundle does not include Tailwind's preflight reliably when
-   the shared package styles are imported. Keep the standalone app on the same
-   browser baseline as the main site. */
-@import 'tailwindcss/preflight.css';
 @import 'hanasand/styles.css';
 @import 'hanasand/chrome.css';
 
