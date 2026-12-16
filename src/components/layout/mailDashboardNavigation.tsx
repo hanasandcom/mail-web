@@ -12,10 +12,10 @@ const icons: Record<string, LucideIcon> = { 'Security & intelligence': ShieldChe
 function NavigationItems({ items, depth = 0, expanded, setExpanded, query }: { items: Item[], depth?: number, expanded: Set<string>, setExpanded: (label: string) => void, query: string }) {
     return <>{items.map(item => item.items ? <details key={item.label} open={query ? true : expanded.has(item.label)} onToggle={event => {
         if ((event.currentTarget as HTMLDetailsElement).open !== expanded.has(item.label)) setExpanded(item.label)
-    }} className='group border-b border-ui-border/70 py-1 last:border-b-0'>
-        <summary className='flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm font-semibold text-ui-text hover:bg-ui-raised [&::-webkit-details-marker]:hidden'>
-            {depth === 0 && (() => { const Icon = icons[item.label] || FolderKanban; return <Icon className='h-5 w-5 shrink-0' /> })()}
-            <span className='min-w-0 flex-1'>{item.label}</span><ChevronDown className='h-4 w-4 text-ui-muted group-open:rotate-180' />
+    }} className={depth === 0 ? 'group min-w-0 border-t border-ui-border/50 pt-1 first:border-0' : 'group min-w-0'}>
+        <summary className='flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-2 py-2 text-sm font-semibold leading-5 text-ui-text hover:bg-ui-raised [&::-webkit-details-marker]:hidden'>
+            {depth === 0 && (() => { const Icon = icons[item.label] || FolderKanban; return <Icon className='h-4 w-4 shrink-0' /> })()}
+            <span className='min-w-0 flex-1'>{item.label}</span><ChevronDown className='h-3.5 w-3.5 shrink-0 text-ui-muted group-open:rotate-180' />
         </summary>
         <div className='ml-2 border-l border-ui-border pl-2'><NavigationItems items={item.items} depth={depth + 1} expanded={expanded} setExpanded={setExpanded} query={query} /></div>
     </details> : item.href ? <a key={item.href} href={localHref(item.href)} aria-current={item.href === '/mail' ? 'page' : undefined} className={`flex min-h-10 items-center rounded-lg px-3 text-sm ${item.href === '/mail' ? 'bg-ui-raised font-semibold text-ui-text' : 'text-ui-muted hover:bg-ui-raised hover:text-ui-text'}`}>{item.label}</a> : null)}</>
