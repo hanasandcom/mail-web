@@ -39,7 +39,18 @@ export type MailMessage = MailMessageSummary & {
     attachments: MailAttachment[]
     textBody: string
     htmlBody: string
+    transportSecurity: { status: 'encrypted' | 'not-reported'; protocol?: string; cipher?: string }
 }
+
+export type MailReminder = {
+    id: number
+    messageId: string
+    subject: string
+    sender: string
+    createdAt: string
+}
+
+export type MailReactionSummary = { counts: Record<string, number>; mine: string[] }
 
 export type MailboxItem = {
     id: string

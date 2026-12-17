@@ -8,6 +8,7 @@ import { listRecentRecipients } from '#utils/mail/recentRecipients.ts'
 import { addressForUser } from '#utils/mail/helpers.ts'
 import { withDatabaseRetryBudget } from '#db'
 import { loadMailboxOverviewData, settingsFor } from './overviewData.ts'
+import { restoreDueMailSnoozes } from '#utils/mail/snoozes.ts'
 
 const MAIL_OVERVIEW_TIMEOUT_MS = Number(process.env.MAIL_OVERVIEW_TIMEOUT_MS || 6500)
 
@@ -22,6 +23,7 @@ export default async function getMailOverview(req: FastifyRequest, res: FastifyR
         return await withDatabaseRetryBudget(8500, async () => {
             const query = req.query as { mailboxUser?: string, mailboxId?: string, messageId?: string, after?: string, unreadOnly?: string }
             const access = await getMailAccess(id, query.mailboxUser)
+            await restoreDueMailSnoozes({ mailboxUser: access.targetUser, username: access.username, password: access.password })
             if (query.after) {
                 if (typeof query.after !== 'string' || query.after.length > 1024 || typeof query.mailboxId !== 'string') {
                     return res.status(400).send({ error: 'A mailbox and valid message cursor are required.' })

@@ -29,6 +29,11 @@ Routes are mounted under `/api`:
 | `POST` | `/mail/send` | Send a message; requires an `Idempotency-Key` header |
 | `POST` | `/mail/mailboxes` | Create a mailbox |
 | `POST` | `/mail/message/:id/action` | Change message state, move, archive, junk, or trash |
+| `GET` | `/mail/message/:id/reactions` | Read emoji reaction counts for a message |
+| `POST` | `/mail/message/:id/reactions` | Add or remove the caller's emoji reaction |
+| `GET` | `/mail/reminders` | List the caller's saved message reminders |
+| `POST` | `/mail/reminders` | Save a message to reminders |
+| `DELETE` | `/mail/reminders/:id` | Complete a saved reminder |
 | `GET` | `/mail/message/:id/reputation` | Check remote URL and attachment reputation |
 | `POST` | `/mail/filters` | Create a mail filter |
 | `DELETE` | `/mail/filters/:id` | Delete a mail filter |

@@ -40,4 +40,5 @@ export type EmailRecord = {
     textBody?: Array<{ partId?: string }>
     htmlBody?: Array<{ partId?: string }>
     bodyValues?: Record<string, { value?: string }>
+    'header:Received:all'?: string[] | null
 }

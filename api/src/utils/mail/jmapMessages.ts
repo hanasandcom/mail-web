@@ -40,10 +40,14 @@ export async function getMessage(username: string, password: string, messageId: 
     return messages[0] ? toMessage(messages[0]) : null
 }
 
-export async function moveMessage(username: string, password: string, messageId: string, mailboxId: string, keywordPatch: Record<string, boolean | null> = {}) {
+export async function moveMessage(username: string, password: string, messageId: string, mailboxId: string, keywordPatch: Record<string, boolean | null> = {}, sourceMailboxIds: string[] = []) {
     const { session, accountId } = await getMailSession(username, password)
+    const mailboxPatch = Object.fromEntries([
+        ...sourceMailboxIds.filter(id => id !== mailboxId).map(id => [`mailboxIds/${id}`, false]),
+        [`mailboxIds/${mailboxId}`, true],
+    ])
     await jmapCall(username, password, session, [
-        ['Email/set', { accountId, update: { [messageId]: { mailboxIds: { [mailboxId]: true }, ...Object.fromEntries(Object.entries(keywordPatch).map(([key, value]) => [`keywords/${key}`, value])) } } }, 'move']
+        ['Email/set', { accountId, update: { [messageId]: { ...mailboxPatch, ...Object.fromEntries(Object.entries(keywordPatch).map(([key, value]) => [`keywords/${key}`, value])) } } }, 'move']
     ])
 }
 
@@ -64,7 +68,7 @@ async function getEmailsByIds(username: string, password: string, session: JmapS
             accountId,
             ids,
             properties: includeBody
-                ? ['id', 'threadId', 'mailboxIds', 'keywords', 'subject', 'preview', 'receivedAt', 'sentAt', 'from', 'to', 'cc', 'bcc', 'replyTo', 'hasAttachment', 'attachments', 'textBody', 'htmlBody', 'bodyValues']
+                ? ['id', 'threadId', 'mailboxIds', 'keywords', 'subject', 'preview', 'receivedAt', 'sentAt', 'from', 'to', 'cc', 'bcc', 'replyTo', 'hasAttachment', 'attachments', 'textBody', 'htmlBody', 'bodyValues', 'header:Received:all']
                 : ['id', 'threadId', 'mailboxIds', 'keywords', 'subject', 'preview', 'receivedAt', 'sentAt', 'from', 'to', 'cc', 'hasAttachment'],
             ...(includeBody ? { fetchAllBodyValues: true } : {}),
         }, 'emails']
@@ -114,6 +118,10 @@ function toMessage(record: EmailRecord): MailMessage {
     const textId = record.textBody?.[0]?.partId
     const htmlBody = htmlId ? record.bodyValues?.[htmlId]?.value || '' : ''
     const textBody = textId ? record.bodyValues?.[textId]?.value || '' : normalizeMessageText(stripHtml(htmlBody || record.preview || ''))
+    const received = record['header:Received:all'] || []
+    const tlsEvidence = received.map(value => value.replace(/\s+/g, ' ').trim()).find(value => /\b(?:ESMTPS|TLSv?1\.[0-3]|SSLv?3)\b/i.test(value))
+    const protocol = tlsEvidence?.match(/\b(?:TLSv?1\.[0-3]|SSLv?3)\b/i)?.[0]?.replace(/^TLS/i, 'TLS ') || (tlsEvidence ? 'TLS' : undefined)
+    const cipher = tlsEvidence?.match(/\b(?:with cipher|cipher)\s+([^;,)\]]+)/i)?.[1]?.trim()
 
     return {
         ...summary,
@@ -122,5 +130,6 @@ function toMessage(record: EmailRecord): MailMessage {
         attachments,
         textBody: normalizeMessageText(textBody),
         htmlBody,
+        transportSecurity: tlsEvidence ? { status: 'encrypted', protocol, cipher } : { status: 'not-reported' },
     }
 }
