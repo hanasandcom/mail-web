@@ -109,7 +109,10 @@ if [[ "$api_only" == true && "$active_api_port" != 8085 && "$active_api_port" !=
     echo 'API-only deployment requires an existing Mail API upstream.' >&2
     exit 1
 fi
-if [[ "$active_port" == 3010 ]]; then port=3011; else port=3010; fi
+# OpenResty's tracked mail.hanasand.com route points to port 3010. Keep the
+# standalone UI on that canonical port so OpenResty redeploys cannot restore a
+# route to an inactive alternate port.
+port=3010
 if [[ "$active_api_port" == 8085 ]]; then api_port=8086; else api_port=8085; fi
 if [[ "$ui_only" != true ]]; then
     api_ipv4_address="$(awk -F= -v key="MAIL_API_IPV4_ADDRESS_${api_port}" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$production_env")"
