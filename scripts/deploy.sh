@@ -13,6 +13,9 @@ config="${HANASAND_MAIL_NGINX_CONFIG:-/home/hanasand/openresty/nginx/conf.d/defa
 production_env="${HANASAND_MAIL_API_ENV_FILE:-/home/hanasand/hanasand/.env}"
 container="hanasand_mail_ui"
 candidate="hanasand_mail_ui_candidate"
+container_previous="${container}_previous"
+ui_previous_stopped=false
+ui_previous_renamed=false
 image="hanasand-mail-ui:${revision}"
 api_image="hanasand-mail-api:${revision}"
 api_compose="$repo_root/api/compose.example.yml"
@@ -68,7 +71,16 @@ cleanup() {
         docker exec openresty /usr/local/openresty/bin/openresty -t >/dev/null 2>&1 || true
         docker exec openresty /usr/local/openresty/bin/openresty -s reload >/dev/null 2>&1 || true
     fi
-    if [[ "$api_only" != true ]]; then docker rm -f "$candidate" "${container}_next" >/dev/null 2>&1 || true; fi
+    if [[ "$api_only" != true ]]; then
+        docker rm -f "$candidate" "${container}_next" >/dev/null 2>&1 || true
+        if [[ "$finished" != true && "$ui_previous_renamed" == true ]]; then
+            docker rm -f "$container" >/dev/null 2>&1 || true
+            docker rename "$container_previous" "$container" >/dev/null 2>&1 || true
+            docker start "$container" >/dev/null 2>&1 || true
+        elif [[ "$finished" != true && "$ui_previous_stopped" == true ]]; then
+            docker start "$container" >/dev/null 2>&1 || true
+        fi
+    fi
     if [[ "$finished" != true && -n "$api_project" ]]; then compose_api down >/dev/null 2>&1 || true; fi
     if [[ "$api_only" != true || "$finished" != true ]]; then [[ -z "$backup" ]] || rm -f "$backup"; fi
     exit "$status"
@@ -202,6 +214,14 @@ if [[ "$api_only" != true ]]; then
     fi
     fi
 
+    if docker ps -a --format '{{.Names}}' | grep -Fxq "$container_previous"; then
+        echo "A prior rollback container already exists: $container_previous" >&2
+        exit 1
+    fi
+    docker stop "$container" >/dev/null
+    ui_previous_stopped=true
+    docker rename "$container" "$container_previous"
+    ui_previous_renamed=true
     docker rm -f "$candidate" >/dev/null
     docker rm -f "${container}_next" >/dev/null 2>&1 || true
     docker run -d --name "${container}_next" --restart unless-stopped --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --memory 512m --cpus 1 -p "127.0.0.1:${port}:3000" "$image" >/dev/null
@@ -419,8 +439,8 @@ if [[ "$ui_only" != true && "$cors_allowed" != true ]]; then
     exit 1
 fi
 if [[ "$api_only" != true ]]; then
-    docker rm -f "$container" >/dev/null 2>&1 || true
     docker rename "${container}_next" "$container"
+    docker rm -f "$container_previous" >/dev/null
     if [[ "$active_api_port" != 0 && "$ui_only" != true ]]; then
         old_api_project="hanasand-mail-api-${active_api_port}"
         sleep 5

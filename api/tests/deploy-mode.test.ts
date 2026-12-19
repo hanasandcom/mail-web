@@ -56,7 +56,9 @@ function run(args: string[], env: Record<string, string> = {}) {
             *'openresty -T'*) cat "$HANASAND_MAIL_NGINX_CONFIG";;
             *'openresty -t'*)
                 if [[ \${MOCK_NGINX_FAIL:-} == 1 && ! -f "$MOCK_ROOT/nginx-failed" ]]; then touch "$MOCK_ROOT/nginx-failed"; exit 1; fi;;
-            *'run -d'*) echo synthetic-container;;
+            *'run -d'*)
+                if [[ \${MOCK_FINAL_UI_BIND_FAIL:-} == 1 && "$*" == *'127.0.0.1:3010:3000'* ]]; then exit 1; fi
+                echo synthetic-container;;
         esac`)
         shim('curl', `if [[ "$*" == *--write-out* ]]; then
             if [[ "$*" == *'/?expired=true'* ]]; then
@@ -80,6 +82,8 @@ test('default deploy still provisions, builds and switches UI and retires the pr
     expect(result.status).toBe(0)
     expect(result.commands).toContain('bun run provision:shared-mailboxes')
     expect(result.commands).toContain('docker build --pull')
+    expect(result.commands).toContain('docker stop hanasand_mail_ui')
+    expect(result.commands).toContain('docker rename hanasand_mail_ui hanasand_mail_ui_previous')
     expect(result.commands).toContain('docker rename hanasand_mail_ui_next hanasand_mail_ui')
     expect(result.commands).toContain('--project-name hanasand-mail-api-8085')
     expect(result.config).toContain('proxy_pass http://127.0.0.1:3010;')
@@ -87,6 +91,14 @@ test('default deploy still provisions, builds and switches UI and retires the pr
     expect(result.config).not.toContain('location ^~ /api/auth/')
     expect(result.config).not.toContain('/api/auth/sso/start')
     expect(result.config.startsWith(other)).toBe(true)
+})
+test('canonical UI bind failure restores the previous container on port 3010', () => {
+    const result = run([], { MOCK_FINAL_UI_BIND_FAIL: '1' })
+    expect(result.status).not.toBe(0)
+    expect(result.config).toBe(other + mail)
+    expect(result.commands).toContain('docker rename hanasand_mail_ui_previous hanasand_mail_ui')
+    expect(result.commands).toContain('docker start hanasand_mail_ui')
+    expect(result.commands).toContain('down')
 })
 test('UI deploy retries the Identity redirect smoke check while OpenResty reload propagates', () => {
     const result = run([], { MOCK_REDIRECT_DELAY: '1' })
