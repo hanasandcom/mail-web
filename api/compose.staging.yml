@@ -5,10 +5,16 @@ services:
       POSTGRES_DB: mail_api_staging
       POSTGRES_USER: mail_api_staging
       POSTGRES_PASSWORD: stage-only-mail-api-password
+    # Keep disposable staging writes off the host overlay filesystem. The
+    # production VM can be I/O constrained, which otherwise makes initdb miss
+    # the health-check window before the API candidate has started.
+    tmpfs:
+      - /var/lib/postgresql/data:rw,noexec,nosuid,size=512m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mail_api_staging -d mail_api_staging"]
-      interval: 2s
-      timeout: 2s
+      start_period: 60s
+      interval: 3s
+      timeout: 5s
       retries: 20
     networks: [isolated]
 
