@@ -52,3 +52,18 @@ test('rejects overview requests with no valid Identity session', async () => {
     const response = await app.inject({ method: 'GET', url: '/api/mail/overview', headers: { authorization: 'Bearer token', id: 'user' } })
     expect(response.statusCode).toBe(401)
 })
+
+test('allows Identity device proof headers on dashboard Mail preflight', async () => {
+    const response = await app.inject({
+        method: 'OPTIONS',
+        url: '/api/mail/overview',
+        headers: {
+            origin: 'https://hanasand.com',
+            'access-control-request-method': 'GET',
+            'access-control-request-headers': 'authorization,content-type,dpop,id,x-device-public-jwk',
+        },
+    })
+    expect(response.statusCode).toBe(204)
+    expect(response.headers['access-control-allow-origin']).toBe('https://hanasand.com')
+    expect(response.headers['access-control-allow-headers']).toContain('x-device-public-jwk')
+})
