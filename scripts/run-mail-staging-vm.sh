@@ -2,7 +2,9 @@
 set -euo pipefail
 
 repo=$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)
-identity_repo=${MAIL_STAGING_IDENTITY_REPO:-/home/hanasand/identity}
+identity_repo=${MAIL_STAGING_IDENTITY_REPO:-/home/ubuntu/hanasand}
+api_container=${MAIL_STAGING_API_CONTAINER:-hanasand-api}
+identity_container=${MAIL_STAGING_IDENTITY_CONTAINER:-hanasand-auth}
 vm=mail-staging
 test "$(git -C "$repo" branch --show-current)" = main || { echo 'Mail staging requires main.' >&2; exit 1; }
 test -z "$(git -C "$repo" status --porcelain)" || { echo 'Mail staging requires a clean checkout.' >&2; exit 1; }
@@ -10,14 +12,14 @@ test -d "$identity_repo/.git" || { echo 'Identity Git checkout is unavailable.' 
 
 # The VM must be an actual organization VM in the product, not an unrelated
 # LXD instance with a coincidentally matching name.
-docker exec hanasand_api bun -e '
+docker exec "$api_container" bun -e '
     import run from "./src/utils/db.ts"
     const rows = (await run("SELECT v.name FROM vms v JOIN organizations o ON o.id = v.organization_id WHERE v.name = $1 AND v.deleted_at IS NULL AND o.name = $2 AND o.status = $3", ["mail-staging", "Hanasand", "active"])).rows
     if (rows.length !== 1) throw new Error("mail-staging is not an active Hanasand organization VM")
 ' >/dev/null
 test "$(lxc list "$vm" --format json | python3 -c 'import json,sys; x=json.load(sys.stdin); print(x[0]["type"] if len(x)==1 else "missing")')" = virtual-machine || { echo 'mail-staging virtual machine is missing.' >&2; exit 1; }
 
-identity_image=$(docker inspect -f '{{.Image}}' hanasand_auth_primary)
+identity_image=$(docker inspect -f '{{.Image}}' "$identity_container")
 identity_revision=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$identity_image")
 git -C "$identity_repo" cat-file -e "$identity_revision^{commit}"
 mail_revision=$(git -C "$repo" rev-parse HEAD)

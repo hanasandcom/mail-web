@@ -34,12 +34,12 @@ const mail = `server {
 function run(args: string[], env: Record<string, string> = {}) {
     const root = mkdtempSync(join(tmpdir(), 'mail-deploy-mode-'))
     try {
-        mkdirSync(join(root, 'bin')); mkdirSync(join(root, 'api')); mkdirSync(join(root, 'scripts'))
+        mkdirSync(join(root, 'bin')); mkdirSync(join(root, 'api/scripts'), { recursive: true }); mkdirSync(join(root, 'scripts'))
         const config = join(root, 'nginx.conf'), runtime = join(root, 'runtime.env'), log = join(root, 'commands.log')
         writeFileSync(config, other + mail)
         writeFileSync(join(root, 'api/compose.example.yml'), 'services: {}\n')
-        writeFileSync(join(root, 'scripts/run-mail-staging-vm.sh'), `#!/usr/bin/env bash\nset -euo pipefail\nprintf '%s\\n' 'mail-staging' >> \"$MOCK_LOG\"\n[[ \"\${MOCK_STAGE_FAIL:-}\" != 1 ]]`, { mode: 0o755 })
-        writeFileSync(runtime, `BROWSER_REPUTATION_LOOKUP_TOKEN=${'a'.repeat(64)}\nMAIL_API_IPV4_ADDRESS_8085=10.0.0.5\nMAIL_API_IPV4_ADDRESS_8086=10.0.0.6\n`)
+        writeFileSync(join(root, 'api/scripts/test-staging.sh'), `#!/usr/bin/env bash\nset -euo pipefail\nprintf '%s\\n' 'mail-api-staging' >> \"$MOCK_LOG\"\n[[ \"\${MOCK_STAGE_FAIL:-}\" != 1 ]]`, { mode: 0o755 })
+                writeFileSync(runtime, `BROWSER_REPUTATION_LOOKUP_TOKEN=${'a'.repeat(64)}\nMAIL_API_IPV4_ADDRESS_8085=10.0.0.5\nMAIL_API_IPV4_ADDRESS_8086=10.0.0.6\n`)
         const shim = (name: string, body: string) => writeFileSync(join(root, 'bin', name), `#!/usr/bin/env bash\nset -euo pipefail\nprintf '%s\\n' '${name} '"$*" >> "$MOCK_LOG"\n${body}\n`, { mode: 0o755 })
         shim('git', `case "$*" in
             *--show-toplevel*) echo "$MOCK_ROOT";;
@@ -83,7 +83,7 @@ test('default deploy still provisions, builds and switches UI and retires the pr
     expect(result.commands).toContain('docker rename hanasand_mail_ui_next hanasand_mail_ui')
     expect(result.commands).toContain('--project-name hanasand-mail-api-8085')
     expect(result.config).toContain('proxy_pass http://127.0.0.1:3010;')
-    expect(result.commands.indexOf('mail-staging')).toBeLessThan(result.commands.indexOf('docker build --pull'))
+    expect(result.commands.indexOf('mail-api-staging')).toBeLessThan(result.commands.indexOf('docker build --pull'))
     expect(result.config).not.toContain('location ^~ /api/auth/')
     expect(result.config).not.toContain('/api/auth/sso/start')
     expect(result.config.startsWith(other)).toBe(true)

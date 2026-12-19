@@ -38,9 +38,9 @@ The staging command starts an isolated PostgreSQL-backed API with synthetic sett
 checks its health, unauthorized-request handling, and dashboard CORS, then removes the
 temporary staging services and volume. It does not use production database or mail data.
 
-Production deployment starts the Hanasand organization VM named `mail-staging` on demand and runs these checks there before building or switching production services. The VM uses the committed Mail revision and the source revision of the running Identity image. Its isolated Docker services use only synthetic credentials and disposable databases. The runner stops the VM afterward if it started it. Run `scripts/run-mail-staging-vm.sh` from a clean `main` checkout on the production host to check a release without deploying it. The VM must have Docker and Compose installed through the VM setup.
+Production deployment runs `api/scripts/test-staging.sh` before building or switching services. It starts an isolated Docker Compose stack with a disposable PostgreSQL database and synthetic credentials, verifies API health, unauthenticated request rejection, and dashboard CORS, then removes the stack and volume. The check does not open mailboxes or send mail.
 
-The older `scripts/test-device-proof-staging.sh` remains available for manually checking its pinned Identity revision, but is not the deployment gate.
+For the additional device-bound session check against the source revision used by the running Identity image, `scripts/run-mail-staging-vm.sh` runs the same API staging suite and the PostgreSQL-backed Identity proof test on the Hanasand organization VM named `mail-staging`. This is an optional manual check; the VM must already exist, be registered as an active Hanasand organization VM, and have Docker and Compose installed. Set `MAIL_STAGING_IDENTITY_REPO` if the source checkout is outside `/home/ubuntu/hanasand`. The legacy `scripts/test-device-proof-staging.sh` remains available for checking its pinned Identity revision.
 
 The Playwright suite creates accounts and sends mail. Run it only against an isolated test API and mail server, never against production mail data.
 
