@@ -3,6 +3,7 @@ import type { EmailRecord, JmapSession } from './jmapTypes.ts'
 import { attributeContactSenders } from './contactSender.ts'
 import { normalizeMessageText, stripHtml } from './helpers.ts'
 import { getMailSession, jmapCall } from './jmapSession.ts'
+import { readEmailReaction } from './reactionMessages.ts'
 
 export async function listMessages(username: string, password: string, mailboxId: string, limit = 50) {
     return (await listMessagePage(username, password, mailboxId, undefined, limit)).messages
@@ -68,7 +69,7 @@ async function getEmailsByIds(username: string, password: string, session: JmapS
             accountId,
             ids,
             properties: includeBody
-                ? ['id', 'threadId', 'mailboxIds', 'keywords', 'subject', 'preview', 'receivedAt', 'sentAt', 'from', 'to', 'cc', 'bcc', 'replyTo', 'hasAttachment', 'attachments', 'textBody', 'htmlBody', 'bodyValues', 'header:Received:all']
+                ? ['id', 'threadId', 'mailboxIds', 'keywords', 'subject', 'preview', 'receivedAt', 'sentAt', 'from', 'to', 'cc', 'bcc', 'replyTo', 'messageId', 'inReplyTo', 'references', 'hasAttachment', 'attachments', 'textBody', 'htmlBody', 'bodyStructure', 'bodyValues', 'header:Received:all']
                 : ['id', 'threadId', 'mailboxIds', 'keywords', 'subject', 'preview', 'receivedAt', 'sentAt', 'from', 'to', 'cc', 'hasAttachment'],
             ...(includeBody ? { fetchAllBodyValues: true } : {}),
         }, 'emails']
@@ -127,9 +128,13 @@ function toMessage(record: EmailRecord): MailMessage {
         ...summary,
         replyTo: record.replyTo || [],
         bcc: record.bcc || [],
+        messageId: record.messageId || [],
+        inReplyTo: record.inReplyTo || [],
+        references: record.references || [],
         attachments,
         textBody: normalizeMessageText(textBody),
         htmlBody,
         transportSecurity: tlsEvidence ? { status: 'encrypted', protocol, cipher } : { status: 'not-reported' },
+        emailReaction: readEmailReaction(record),
     }
 }

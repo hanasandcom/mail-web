@@ -36,10 +36,14 @@ export type MailMessageSummary = {
 export type MailMessage = MailMessageSummary & {
     replyTo: MailAddress[]
     bcc: MailAddress[]
+    messageId?: string[]
+    inReplyTo?: string[]
+    references?: string[]
     attachments: MailAttachment[]
     textBody: string
     htmlBody: string
     transportSecurity: { status: 'encrypted' | 'not-reported'; protocol?: string; cipher?: string }
+    emailReaction?: { emoji: string; format: 'google' | 'rfc9078' } | null
 }
 
 export type MailReminder = {

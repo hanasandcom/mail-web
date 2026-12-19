@@ -38,7 +38,9 @@ The staging command starts an isolated PostgreSQL-backed API with synthetic sett
 checks its health, unauthorized-request handling, and dashboard CORS, then removes the
 temporary staging services and volume. It does not use production database or mail data.
 
-To check device-bound sessions against real Identity and PostgreSQL, use a clean Git checkout on the staging Docker host and run `bash scripts/test-device-proof-staging.sh /path/to/identity-git-checkout`. The runner archives the reviewed Mail helper/test and pinned Identity revision from Git, uses the matching immutable Identity runtime dependencies, verifies an unused internal subnet, and creates a disposable database with synthetic credentials. It exercises proof binding, replay rejection, and lost-response handling without opening mailboxes or sending mail, then verifies that its containers and network are absent. Do not upload source archives manually; obtain both repositories through their configured Git remotes.
+Production deployment starts the Hanasand organization VM named `mail-staging` on demand and runs these checks there before building or switching production services. The VM uses the committed Mail revision and the source revision of the running Identity image. Its isolated Docker services use only synthetic credentials and disposable databases. The runner stops the VM afterward if it started it. Run `scripts/run-mail-staging-vm.sh` from a clean `main` checkout on the production host to check a release without deploying it. The VM must have Docker and Compose installed through the VM setup.
+
+The older `scripts/test-device-proof-staging.sh` remains available for manually checking its pinned Identity revision, but is not the deployment gate.
 
 The Playwright suite creates accounts and sends mail. Run it only against an isolated test API and mail server, never against production mail data.
 

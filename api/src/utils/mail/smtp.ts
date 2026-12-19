@@ -2,6 +2,13 @@ import nodemailer from 'nodemailer'
 import { mailConfig } from './config.ts'
 import type { MailAddress } from './types.ts'
 
+type SmtpAlternative = {
+    contentType: string
+    content: string
+    contentDisposition?: 'inline' | 'attachment'
+    headers?: Record<string, string>
+}
+
 type SmtpAttachment = {
     name: string
     type: string
@@ -19,6 +26,7 @@ export async function sendMailViaSmtp(params: {
     subject: string
     textBody: string
     htmlBody?: string
+    alternatives?: SmtpAlternative[]
     attachments?: SmtpAttachment[]
     messageId?: string
     inReplyTo?: string
@@ -54,8 +62,7 @@ export async function sendMailViaSmtp(params: {
         bcc: (params.bcc || []).map(formatAddress),
         replyTo: (params.replyTo || []).map(formatAddress),
         subject: params.subject,
-        text: params.textBody,
-        html: params.htmlBody,
+        ...smtpBodyOptions(params),
         messageId: params.messageId,
         inReplyTo: params.inReplyTo,
         references: params.references,
@@ -86,4 +93,10 @@ function shouldRequireTls() {
     }
 
     return true
+}
+
+export function smtpBodyOptions(params: { textBody: string; htmlBody?: string; alternatives?: SmtpAlternative[] }) {
+    return params.alternatives?.length
+        ? { alternatives: params.alternatives }
+        : { text: params.textBody, html: params.htmlBody }
 }

@@ -98,3 +98,9 @@ address for each API port, `MAIL_API_IPV4_ADDRESS_8085` and
 `MAIL_API_IPV4_ADDRESS_8086`; the deploy script selects the address for its candidate
 port. Route the public mail API hostname directly to this service; do not route it
 through the Hanasand API or the Mail web app.
+
+### Email reactions
+
+`POST /api/mail/message/:id/reactions` sends a threaded reply to the original message's first `Reply-To` address, or its first `From` address when `Reply-To` is absent. Send JSON `{ "emoji": "👍", "mailboxUser"?: "..." }` with an `Idempotency-Key` request header containing 16 to 200 characters. Supported emojis are 👍 ❤️ 😂 😮 🙏. The key is required for client request hygiene; the API also deduplicates by actor, mailbox, original JMAP message ID, and emoji, so retries or repeated clicks for the same reaction never send a second reply.
+
+A successful send returns HTTP 201 with `{ "ok": true, "emoji": "👍", "sent": true, "messageId": "<smtp-message-id>", "sentMessageId": "<jmap-id-or-null>" }`. If SMTP may have accepted the reply but the result is uncertain, the API returns `MAIL_SEND_OUTCOME_UNKNOWN` with `retryable: false`; clients should show the error and must not retry using a new key. The reply carries one `In-Reply-To` message ID, a `References` chain, a Google `text/vnd.google.email-reaction+json` MIME part, an RFC 9078 `Content-Disposition: reaction` plaintext part, and readable plaintext/HTML fallbacks. Incoming direct Google JSON and RFC 9078 parts are normalized to `emailReaction` on the message detail response; if both formats appear, only one reaction is surfaced.

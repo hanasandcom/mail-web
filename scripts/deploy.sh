@@ -54,6 +54,8 @@ if [[ "$ui_only" != true ]]; then
     fi
 fi
 
+"$repo_root/scripts/run-mail-staging-vm.sh"
+
 if [[ "$api_only" != true ]]; then
     docker build --pull --build-arg NEXT_PUBLIC_MAIL_API_BASE=https://mail.hanasand.com/api -t "$image" "$repo_root"
     docker rm -f "$candidate" >/dev/null 2>&1 || true

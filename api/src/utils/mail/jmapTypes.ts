@@ -11,6 +11,8 @@ export type MailboxRecord = MailboxItem & {
     myRights?: Record<string, boolean>
 }
 
+export type EmailBodyPart = { type?: string; disposition?: string | null; partId?: string; subParts?: EmailBodyPart[] }
+
 export type EmailRecord = {
     id: string
     threadId?: string
@@ -40,5 +42,6 @@ export type EmailRecord = {
     textBody?: Array<{ partId?: string }>
     htmlBody?: Array<{ partId?: string }>
     bodyValues?: Record<string, { value?: string }>
+    bodyStructure?: EmailBodyPart | null
     'header:Received:all'?: string[] | null
 }

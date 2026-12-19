@@ -19,6 +19,8 @@ test('registers every browser Mail API route on the dedicated service', async ()
         { method: 'POST', url: '/api/mail/send' },
         { method: 'POST', url: '/api/mail/mailboxes' },
         { method: 'POST', url: '/api/mail/message/:id/action' },
+        { method: 'GET', url: '/api/mail/message/:id/reactions' },
+        { method: 'POST', url: '/api/mail/message/:id/reactions' },
         { method: 'GET', url: '/api/mail/message/:id/reputation' },
         { method: 'POST', url: '/api/mail/filters' },
         { method: 'DELETE', url: '/api/mail/filters/:id' },

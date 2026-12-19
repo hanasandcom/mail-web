@@ -13,10 +13,12 @@ export async function storeSentMessage(params: {
     replyTo?: MailAddress[]
     subject: string
     textBody: string
+    inReplyTo?: string
+    references?: string[]
     htmlBody?: string
     attachments?: Array<{ blobId: string, name: string, type: string, size: number }>
 }) {
-    const { username, password, from, to, cc = [], bcc = [], replyTo = [], subject, textBody, htmlBody, attachments = [] } = params
+    const { username, password, from, to, cc = [], bcc = [], replyTo = [], subject, textBody, inReplyTo, references, htmlBody, attachments = [] } = params
     const { session, accountId } = await getMailSession(username, password)
 
     const sentMailboxId = await ensureMailbox(username, password, 'Sent', 'sent')
@@ -31,6 +33,8 @@ export async function storeSentMessage(params: {
         bcc,
         replyTo,
         subject,
+        inReplyTo,
+        references,
         keywords: { '$seen': true },
         mailboxIds: sentMailboxId ? { [sentMailboxId]: true } : undefined,
         textBody: [{ partId: 'text', type: 'text/plain' }],
