@@ -14,7 +14,10 @@ export function safeRasterPreviewType(upstreamType: string, filename: string, by
     if (!expected || (declared && declared !== expected && declared !== 'application/octet-stream') || !matchesRasterSignature(expected, bytes)) return null
     const dimensions = rasterDimensions(expected, bytes)
     if (!dimensions || dimensions.width <= 0 || dimensions.height <= 0 || dimensions.width > 12000 || dimensions.height > 12000 || dimensions.width * dimensions.height > 24_000_000) return null
-    return declared
+    // The upstream may label a real raster image as application/octet-stream
+    // (or omit its type). Return the signature-verified image type so browsers
+    // can render it without trusting an attachment-supplied MIME header.
+    return expected
 }
 
 function rasterDimensions(type: string, bytes: Uint8Array) {

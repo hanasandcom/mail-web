@@ -6,6 +6,27 @@ import { normalizeMailOverview } from './client.normalize'
 
 const MAIL_REPUTATION_TIMEOUT_MS = 60_000
 
+export type MailReminder = { id: number, messageId: string, subject: string, sender: string, createdAt: string }
+
+export async function fetchMailReminders(mailboxUser?: string) {
+    const headers = authHeaders()
+    const query = mailboxUser ? `?mailboxUser=${encodeURIComponent(mailboxUser)}` : ''
+    const response = await fetchWithTimeout(mailApiUrl(`/mail/reminders${query}`), { headers }, 15_000)
+    const payload = await response.json().catch(() => ({})) as { error?: string, reminders?: MailReminder[] }
+    if (!response.ok) throw new Error(payload.error || 'Unable to load reminders.')
+    return Array.isArray(payload.reminders) ? payload.reminders : []
+}
+
+export async function fetchMailReactions(messageId: string, mailboxUser?: string) {
+    const headers = authHeaders()
+    const query = mailboxUser ? `?mailboxUser=${encodeURIComponent(mailboxUser)}` : ''
+    const path = `/mail/message/${encodeURIComponent(messageId)}/reactions${query}`
+    const response = await fetchWithTimeout(mailApiUrl(path), { headers }, 15_000)
+    const payload = await response.json().catch(() => ({})) as { error?: string, counts?: Record<string, number>, mine?: string[] }
+    if (!response.ok) throw new Error(payload.error || 'Unable to load reactions.')
+    return { counts: payload.counts || {}, mine: Array.isArray(payload.mine) ? payload.mine : [] }
+}
+
 export async function fetchMailOverview(params: { mailboxUser?: string, mailboxId?: string | null, messageId?: string | null, after?: string } = {}) {
     const headers = authHeaders()
     const search = new URLSearchParams()

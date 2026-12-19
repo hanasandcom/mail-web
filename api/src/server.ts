@@ -13,7 +13,7 @@ export async function createServer() {
     await app.register(cors, {
         origin: (origin, callback) => callback(null, !origin || origins.includes(origin)),
         methods: ['GET', 'POST', 'DELETE', 'OPTIONS', 'HEAD'],
-        allowedHeaders: ['authorization', 'content-type', 'id', 'dpop', 'idempotency-key', 'x-device-public-jwk'],
+        allowedHeaders: ['authorization', 'content-type', 'id', 'dpop', 'idempotency-key', 'x-device-public-jwk', 'x-device-proof-url', 'x-device-proof-method'],
         exposedHeaders: ['x-access-token', 'x-access-token-expires-at'],
         credentials: false,
     })

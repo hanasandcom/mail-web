@@ -21,10 +21,14 @@ test('registers every browser Mail API route on the dedicated service', async ()
         { method: 'POST', url: '/api/mail/message/:id/action' },
         { method: 'GET', url: '/api/mail/message/:id/reactions' },
         { method: 'POST', url: '/api/mail/message/:id/reactions' },
+        { method: 'GET', url: '/api/mail/reminders' },
+        { method: 'POST', url: '/api/mail/reminders' },
+        { method: 'DELETE', url: '/api/mail/reminders/:id' },
         { method: 'GET', url: '/api/mail/message/:id/reputation' },
         { method: 'POST', url: '/api/mail/filters' },
         { method: 'DELETE', url: '/api/mail/filters/:id' },
         { method: 'GET', url: '/api/mail/blob/:mailboxUser/:blobId/:name' },
+        { method: 'GET', url: '/api/mail/image-preview/:mailboxUser/:blobId/:name' },
         { method: 'GET', url: '/api/internal/support/mail/inbox' },
         { method: 'POST', url: '/api/internal/support/mail/send' },
     ] as const
@@ -60,10 +64,12 @@ test('allows Identity device proof headers on dashboard Mail preflight', async (
         headers: {
             origin: 'https://hanasand.com',
             'access-control-request-method': 'GET',
-            'access-control-request-headers': 'authorization,content-type,dpop,id,x-device-public-jwk',
+            'access-control-request-headers': 'authorization,content-type,dpop,id,x-device-public-jwk,x-device-proof-url,x-device-proof-method',
         },
     })
     expect(response.statusCode).toBe(204)
     expect(response.headers['access-control-allow-origin']).toBe('https://hanasand.com')
     expect(response.headers['access-control-allow-headers']).toContain('x-device-public-jwk')
+    expect(response.headers['access-control-allow-headers']).toContain('x-device-proof-url')
+    expect(response.headers['access-control-allow-headers']).toContain('x-device-proof-method')
 })
