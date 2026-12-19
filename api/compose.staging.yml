@@ -46,3 +46,6 @@ services:
 networks:
   isolated:
     internal: true
+    ipam:
+      config:
+        - subnet: ${MAIL_API_STAGING_SUBNET:-10.251.255.0/24}
