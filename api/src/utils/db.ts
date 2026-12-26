@@ -33,20 +33,6 @@ export default function run(sql: string, values: unknown[] = []) {
 
 export const queryOnce = run
 
-export async function withDatabaseRetryBudget<T>(timeoutMs: number, work: () => Promise<T>): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    try {
-        return await Promise.race([
-            work(),
-            new Promise<never>((_, reject) => {
-                timer = setTimeout(() => reject(new Error('Mail database request timed out.')), timeoutMs)
-            }),
-        ])
-    } finally {
-        if (timer) clearTimeout(timer)
-    }
-}
-
 export async function closeDatabase() {
     await pool?.end()
 }

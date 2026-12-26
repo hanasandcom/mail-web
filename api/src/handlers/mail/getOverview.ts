@@ -6,42 +6,47 @@ import { getMailHealth } from '#utils/mail/health.ts'
 import { getMailboxList, listMessagePage } from '#utils/mail/jmap.ts'
 import { listRecentRecipients } from '#utils/mail/recentRecipients.ts'
 import { addressForUser } from '#utils/mail/helpers.ts'
-import { withDatabaseRetryBudget } from '#db'
 import { loadMailboxOverviewData, settingsFor } from './overviewData.ts'
 import { restoreDueMailSnoozes } from '#utils/mail/snoozes.ts'
 
 const MAIL_OVERVIEW_TIMEOUT_MS = Number(process.env.MAIL_OVERVIEW_TIMEOUT_MS || 6500)
 
+export function responseClosed(res: Pick<FastifyReply, 'sent'> & { raw: Pick<FastifyReply['raw'], 'destroyed' | 'headersSent'> }) {
+    return res.sent || res.raw.destroyed || res.raw.headersSent
+}
+
 export default async function getMailOverview(req: FastifyRequest, res: FastifyReply) {
     const { valid, id } = await tokenWrapper(req, res)
+    if (responseClosed(res)) return
     if (!valid || !id) {
-        if (res.sent) return res
         return res.status(401).send({ error: 'Unauthorized.' })
     }
 
     try {
-        return await withDatabaseRetryBudget(8500, async () => {
+        // Fastify replies are thenable. Only race data preparation against the
+        // deadline, never socket completion or a callback that can send a reply.
+        const overviewController = new AbortController()
+        const prepare = async () => {
             const query = req.query as { mailboxUser?: string, mailboxId?: string, messageId?: string, after?: string, unreadOnly?: string }
             const access = await getMailAccess(id, query.mailboxUser)
+            overviewController.signal.throwIfAborted()
             await restoreDueMailSnoozes({ mailboxUser: access.targetUser, username: access.username, password: access.password })
+            overviewController.signal.throwIfAborted()
             if (query.after) {
                 if (typeof query.after !== 'string' || query.after.length > 1024 || typeof query.mailboxId !== 'string') {
-                    return res.status(400).send({ error: 'A mailbox and valid message cursor are required.' })
+                    return { error: 'A mailbox and valid message cursor are required.' } as const
                 }
-                return res.send(await listMessagePage(access.username, access.password, query.mailboxId, query.after))
+                return listMessagePage(access.username, access.password, query.mailboxId, query.after)
             }
             const accessibleAccountsPromise = withDeadline(listAccessibleMailAccounts(id), 2500, []).catch(() => [])
             if (query.unreadOnly === 'true') {
-                return res
-                    .header('Cache-Control', 'no-store, private, max-age=0, must-revalidate')
-                    .send({ accessibleAccounts: await loadAccountCounts(id, await accessibleAccountsPromise, access.targetUser) })
+                return { accessibleAccounts: await loadAccountCounts(id, await accessibleAccountsPromise, access.targetUser) }
             }
             const recentRecipientsPromise = withDeadline(listRecentRecipients(id, access.targetUser), 2500, []).catch(() => [])
             const healthPromise = withDeadline(getMailHealth(), 3500, null).catch(error => {
                 req.log.warn({ error }, 'Failed to collect mail health checks')
                 return null
             })
-            const overviewController = new AbortController()
             const overviewDataPromise = withDeadline(loadMailboxOverviewData({
                 actorId: id,
                 access,
@@ -68,29 +73,35 @@ export default async function getMailOverview(req: FastifyRequest, res: FastifyR
 
             if (!overviewData) {
                 req.log.warn({ userId: access.targetUser, timeoutMs: MAIL_OVERVIEW_TIMEOUT_MS }, 'Mail overview timed out; returning degraded payload')
-                return res
-                    .header('Cache-Control', 'no-store, private, max-age=0, must-revalidate')
-                    .send(degradedMailOverview({
-                        id,
-                        targetUser: access.targetUser,
-                        address: access.address,
-                        canAccessAnyMailbox: access.canAccessAnyMailbox,
-                        canSend: access.canSend,
-                        accessibleAccounts,
-                        recentRecipients,
-                        health,
-                        detail: `Mailbox service did not respond within ${MAIL_OVERVIEW_TIMEOUT_MS}ms. Message and folder actions are temporarily paused.`,
-                    }))
+                return degradedMailOverview({
+                    id,
+                    targetUser: access.targetUser,
+                    address: access.address,
+                    canAccessAnyMailbox: access.canAccessAnyMailbox,
+                    canSend: access.canSend,
+                    accessibleAccounts,
+                    recentRecipients,
+                    health,
+                    detail: `Mailbox service did not respond within ${MAIL_OVERVIEW_TIMEOUT_MS}ms. Message and folder actions are temporarily paused.`,
+                })
             }
 
             overviewData.accessibleAccounts = accountCounts
             overviewData.recentRecipients = recentRecipients
             overviewData.health = health
-            return res
-                .header('Cache-Control', 'no-store, private, max-age=0, must-revalidate')
-                .send(overviewData)
-        })
+            return overviewData
+        }
+        const result = await withDeadline(prepare(), 8500, null, () => overviewController.abort())
+        if (responseClosed(res)) return
+        res.header('Cache-Control', 'no-store, private, max-age=0, must-revalidate')
+        if (!result) {
+            req.log.warn('Mail overview preparation exceeded 8500ms')
+            return res.status(503).header('Retry-After', '2').send({ error: 'Mailbox temporarily unavailable. Please retry.' })
+        }
+        if ('error' in result) return res.status(400).send(result)
+        return res.send(result)
     } catch (error) {
+        if (responseClosed(res)) return
         if (error instanceof MailAccessDenied) return res.status(403).send({ error: error.message })
         const query = req.query as { mailboxUser?: string }
         if (isMailSetupUnavailable(error)) {

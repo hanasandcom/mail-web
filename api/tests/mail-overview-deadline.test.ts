@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { withDeadline } from '../src/handlers/mail/getOverview.ts'
+import { responseClosed, withDeadline } from '../src/handlers/mail/getOverview.ts'
 
 test('mail overview deadline aborts the underlying JMAP work before returning its fallback', async () => {
     const controller = new AbortController()
@@ -12,4 +12,14 @@ test('mail overview deadline aborts the underlying JMAP work before returning it
 
     expect(result).toBe('degraded overview')
     expect(controller.signal.aborted).toBe(true)
+})
+
+test('overview only writes to an open response with unsent headers', () => {
+    for (const sent of [false, true]) {
+        for (const destroyed of [false, true]) {
+            for (const headersSent of [false, true]) {
+                expect(responseClosed({ sent, raw: { destroyed, headersSent } })).toBe(sent || destroyed || headersSent)
+            }
+        }
+    }
 })
