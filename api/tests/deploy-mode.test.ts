@@ -12,7 +12,7 @@ const other = `server {
 const mail = `server {
     server_name mail.hanasand.com;
     location = /api/auth/sessions {
-        proxy_pass http://127.0.0.1:8183;
+        proxy_pass http://127.0.0.1:13183;
         include snippets/proxy-headers.conf;
     }
     location ^~ /api/auth/ {
@@ -116,7 +116,7 @@ test('API-only keeps UI and old API, changes the Mail API route, removes legacy 
     expect(result.commands).not.toContain('hanasand_mail_ui')
     expect(result.commands).not.toContain('docker build --pull')
     expect(result.commands).not.toContain('--project-name hanasand-mail-api-8085')
-    for (const check of ['flock -x 9', 'compose --project-name hanasand-mail-api-8086', 'BROWSER_REPUTATION_LOOKUP_URL', '/jmap/session', 'http://127.0.0.1:8183/ready', 'openresty -t', 'openresty -s reload', 'Access-Control-Request-Headers: authorization,content-type,dpop,id']) expect(result.commands).toContain(check)
+    for (const check of ['flock -x 9', 'compose --project-name hanasand-mail-api-8086', 'BROWSER_REPUTATION_LOOKUP_URL', '/jmap/session', 'http://127.0.0.1:13183/ready', 'openresty -t', 'openresty -s reload', 'Access-Control-Request-Headers: authorization,content-type,dpop,id']) expect(result.commands).toContain(check)
     expect(result.output).toContain('UI unchanged, previous API retained on port 10085; rollback config')
 })
 test('API-only restores the previous config on nginx rejection without removing UI or old API', () => {

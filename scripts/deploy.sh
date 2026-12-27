@@ -201,7 +201,7 @@ console.log("Stalwart JMAP endpoint is reachable.")
     compose_api down >/dev/null 2>&1 || true
     exit 1
 fi
-if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8183/ready | grep -q '"service":"identity"'; then
+if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:13183/ready | grep -q '"service":"identity"'; then
     echo 'Production Identity is not ready to validate mail sessions.' >&2
     compose_api down >/dev/null 2>&1 || true
     exit 1
@@ -281,7 +281,7 @@ for route in (r'/api/auth/sessions', r'/api/auth/sso/start'):
     block, _ = re.subn(rf'(?ms)^[ \t]*location\s*=\s*{re.escape(route)}\s*\{{.*?^[ \t]*\}}(?:\n|$)', '', block)
 root = re.compile(r'(?ms)^\s*location\s+/\s*\{.*?^\s*\}')
 replacement = f'''    location = /api/auth/sessions {{
-        proxy_pass http://127.0.0.1:8183;
+        proxy_pass http://127.0.0.1:13183;
         include snippets/proxy-headers.conf;
     }}
 
