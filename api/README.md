@@ -94,9 +94,9 @@ used.
 to localhost for an existing reverse proxy and requires an existing internal Docker
 network. Set `MAIL_API_IPV4_ADDRESS` to an unused, reserved address on that network so
 each candidate keeps its source identity when Compose replaces it. Configure one
-address for each API port, `MAIL_API_IPV4_ADDRESS_8085` and
-`MAIL_API_IPV4_ADDRESS_8086`; the deploy script selects the address for its candidate
-port. Route the public mail API hostname directly to this service; do not route it
+address for each deployment slot. The existing keys `MAIL_API_IPV4_ADDRESS_8085`
+and `MAIL_API_IPV4_ADDRESS_8086` correspond to host ports 10085 and 10086.
+The UI uses 10010 and checks its candidate on 10021. Route the public mail API hostname directly to this service; do not route it
 through the Hanasand API or the Mail web app.
 
 ### Email reactions

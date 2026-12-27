@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 const deploy = resolve(import.meta.dir, '../../scripts/deploy.sh')
 const other = `server {
     server_name unrelated.example.test;
-    location / { proxy_pass http://127.0.0.1:8085; }
+    location / { proxy_pass http://127.0.0.1:10085; }
 }
 `
 const mail = `server {
@@ -16,17 +16,17 @@ const mail = `server {
         include snippets/proxy-headers.conf;
     }
     location ^~ /api/auth/ {
-        proxy_pass http://127.0.0.1:8085;
+        proxy_pass http://127.0.0.1:10085;
         include snippets/proxy-headers.conf;
     }
     location ^~ /api/mail/ {
         client_max_body_size 25m;
-        proxy_pass http://127.0.0.1:8085;
+        proxy_pass http://127.0.0.1:10085;
         include snippets/proxy-headers.conf;
     }
     location / {
         log_by_lua_file /usr/local/openresty/nginx/lua/traffic_logger.lua;
-        proxy_pass http://127.0.0.1:3010;
+        proxy_pass http://127.0.0.1:10010;
         include snippets/proxy-headers.conf;
     }
 }
@@ -57,7 +57,7 @@ function run(args: string[], env: Record<string, string> = {}) {
             *'openresty -t'*)
                 if [[ \${MOCK_NGINX_FAIL:-} == 1 && ! -f "$MOCK_ROOT/nginx-failed" ]]; then touch "$MOCK_ROOT/nginx-failed"; exit 1; fi;;
             *'run -d'*)
-                if [[ \${MOCK_FINAL_UI_BIND_FAIL:-} == 1 && "$*" == *'127.0.0.1:3010:3000'* ]]; then exit 1; fi
+                if [[ \${MOCK_FINAL_UI_BIND_FAIL:-} == 1 && "$*" == *'127.0.0.1:10010:3000'* ]]; then exit 1; fi
                 echo synthetic-container;;
         esac`)
         shim('curl', `if [[ "$*" == *--write-out* ]]; then
@@ -86,13 +86,13 @@ test('default deploy still provisions, builds and switches UI and retires the pr
     expect(result.commands).toContain('docker rename hanasand_mail_ui hanasand_mail_ui_previous')
     expect(result.commands).toContain('docker rename hanasand_mail_ui_next hanasand_mail_ui')
     expect(result.commands).toContain('--project-name hanasand-mail-api-8085')
-    expect(result.config).toContain('proxy_pass http://127.0.0.1:3010;')
+    expect(result.config).toContain('proxy_pass http://127.0.0.1:10010;')
     expect(result.commands.indexOf('mail-api-staging')).toBeLessThan(result.commands.indexOf('docker build --pull'))
     expect(result.config).not.toContain('location ^~ /api/auth/')
     expect(result.config).not.toContain('/api/auth/sso/start')
     expect(result.config.startsWith(other)).toBe(true)
 })
-test('canonical UI bind failure restores the previous container on port 3010', () => {
+test('canonical UI bind failure restores the previous container on port 10010', () => {
     const result = run([], { MOCK_FINAL_UI_BIND_FAIL: '1' })
     expect(result.status).not.toBe(0)
     expect(result.config).toBe(other + mail)
@@ -110,14 +110,14 @@ test('API-only keeps UI and old API, changes the Mail API route, removes legacy 
     const result = run(['--api-only'])
     expect(result.status).toBe(0)
     const expectedMail = mail.replace(/    location \^~ \/api\/auth\/ \{[\s\S]*?    \}\n/, '')
-        .replaceAll('http://127.0.0.1:8085;', 'http://127.0.0.1:8086;')
+        .replaceAll('http://127.0.0.1:10085;', 'http://127.0.0.1:10086;')
     expect(result.config).toBe(other + expectedMail)
     expect(result.commands).not.toContain('provision:shared-mailboxes')
     expect(result.commands).not.toContain('hanasand_mail_ui')
     expect(result.commands).not.toContain('docker build --pull')
     expect(result.commands).not.toContain('--project-name hanasand-mail-api-8085')
     for (const check of ['flock -x 9', 'compose --project-name hanasand-mail-api-8086', 'BROWSER_REPUTATION_LOOKUP_URL', '/jmap/session', 'http://127.0.0.1:8183/ready', 'openresty -t', 'openresty -s reload', 'Access-Control-Request-Headers: authorization,content-type,dpop,id']) expect(result.commands).toContain(check)
-    expect(result.output).toContain('UI unchanged, previous API retained on port 8085; rollback config')
+    expect(result.output).toContain('UI unchanged, previous API retained on port 10085; rollback config')
 })
 test('API-only restores the previous config on nginx rejection without removing UI or old API', () => {
     const result = run(['--api-only'], { MOCK_NGINX_FAIL: '1' })

@@ -6,7 +6,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${MAIL_API_PORT:-8085}:8081"
+      - "127.0.0.1:${MAIL_API_PORT:-10085}:8081"
     environment:
       PORT: "8081"
       MAIL_API_CORS_ORIGINS: ${MAIL_API_CORS_ORIGINS:-https://mail.hanasand.com,https://hanasand.com,https://www.hanasand.com}
