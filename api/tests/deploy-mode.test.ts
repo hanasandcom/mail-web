@@ -12,7 +12,7 @@ const other = `server {
 const mail = `server {
     server_name mail.hanasand.com;
     location = /api/auth/sessions {
-        proxy_pass http://127.0.0.1:13183;
+        proxy_pass http://hanasand_auth;
         include snippets/proxy-headers.conf;
     }
     location ^~ /api/auth/ {

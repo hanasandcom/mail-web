@@ -281,7 +281,7 @@ for route in (r'/api/auth/sessions', r'/api/auth/sso/start'):
     block, _ = re.subn(rf'(?ms)^[ \t]*location\s*=\s*{re.escape(route)}\s*\{{.*?^[ \t]*\}}(?:\n|$)', '', block)
 root = re.compile(r'(?ms)^\s*location\s+/\s*\{.*?^\s*\}')
 replacement = f'''    location = /api/auth/sessions {{
-        proxy_pass http://127.0.0.1:13183;
+        proxy_pass http://hanasand_auth;
         include snippets/proxy-headers.conf;
     }}
 
