@@ -95,8 +95,8 @@ to localhost for an existing reverse proxy and requires an existing internal Doc
 network. Set `MAIL_API_IPV4_ADDRESS` to an unused, reserved address on that network so
 each candidate keeps its source identity when Compose replaces it. Configure one
 address for each deployment slot. The existing keys `MAIL_API_IPV4_ADDRESS_8085`
-and `MAIL_API_IPV4_ADDRESS_8086` correspond to host ports 10001 and 10003.
-The UI uses 10000 and checks its candidate on 10021. Route the public mail API hostname directly to this service; do not route it
+and `MAIL_API_IPV4_ADDRESS_8086` correspond to host ports 3101 and 3103.
+The UI uses 3100 and checks its candidate on 3121. Route the public mail API hostname directly to this service; do not route it
 through the Hanasand API or the Mail web app.
 
 ### Email reactions

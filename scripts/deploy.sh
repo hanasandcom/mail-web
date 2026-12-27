@@ -62,7 +62,7 @@ bash "$repo_root/api/scripts/test-staging.sh"
 if [[ "$api_only" != true ]]; then
     docker build --pull --build-arg NEXT_PUBLIC_MAIL_API_BASE=https://mail.hanasand.com/api -t "$image" "$repo_root"
     docker rm -f "$candidate" >/dev/null 2>&1 || true
-    docker run -d --name "$candidate" --restart unless-stopped --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --memory 512m --cpus 1 -p 127.0.0.1:10021:3000 "$image" >/dev/null
+    docker run -d --name "$candidate" --restart unless-stopped --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --memory 512m --cpus 1 -p 127.0.0.1:3121:3000 "$image" >/dev/null
 fi
 cleanup() {
     status=$?
@@ -88,7 +88,7 @@ cleanup() {
 trap cleanup EXIT
 if [[ "$api_only" != true ]]; then
     for attempt in $(seq 1 40); do
-        if curl --fail --silent --show-error --max-time 3 http://127.0.0.1:10021/health | grep -q '"service":"hanasand-mail"'; then break; fi
+        if curl --fail --silent --show-error --max-time 3 http://127.0.0.1:3121/health | grep -q '"service":"hanasand-mail"'; then break; fi
         if [[ "$attempt" == 40 ]]; then docker logs "$candidate" >&2; exit 1; fi
         sleep 2
     done
@@ -119,18 +119,18 @@ api = re.search(r'(?m)^\s*location\s+\^~\s+/api/mail/\s*\{[^}]*?proxy_pass\s+htt
 print(web.group(1) if web else '0', api.group(1) if api else '0')
 PYPORT
 )
-if [[ "$api_only" == true && "$active_api_port" != 10001 && "$active_api_port" != 10003 ]]; then
+if [[ "$api_only" == true && "$active_api_port" != 3101 && "$active_api_port" != 3103 ]]; then
     echo 'API-only deployment requires an existing Mail API upstream.' >&2
     exit 1
 fi
-# OpenResty's tracked mail.hanasand.com route points to port 10000. Keep the
+# OpenResty's tracked mail.hanasand.com route points to port 3100. Keep the
 # standalone UI on that canonical port so OpenResty redeploys cannot restore a
 # route to an inactive alternate port.
-port=10000
-if [[ "$active_api_port" == 10001 || "$active_api_port" == 10085 || "$active_api_port" == 8085 ]]; then api_port=10003; else api_port=10001; fi
+port=3100
+if [[ "$active_api_port" == 3101 || "$active_api_port" == 10001 || "$active_api_port" == 10085 || "$active_api_port" == 8085 ]]; then api_port=3103; else api_port=3101; fi
 if [[ "$ui_only" != true ]]; then
     # Preserve the existing Docker network slots and Compose project identities.
-    if [[ "$api_port" == 10001 ]]; then api_slot=8085; else api_slot=8086; fi
+    if [[ "$api_port" == 3101 ]]; then api_slot=8085; else api_slot=8086; fi
     api_ipv4_address="$(awk -F= -v key="MAIL_API_IPV4_ADDRESS_${api_slot}" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$production_env")"
     if [[ ! "$api_ipv4_address" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
         echo "Set MAIL_API_IPV4_ADDRESS_${api_slot} to an unused address on the mail Docker network." >&2
@@ -446,8 +446,8 @@ if [[ "$api_only" != true ]]; then
     if [[ "$active_api_port" != 0 && "$ui_only" != true ]]; then
         old_slot=$active_api_port
         case "$old_slot" in
-            10001|10085) old_slot=8085 ;;
-            10003|10086) old_slot=8086 ;;
+            3101|10001|10085) old_slot=8085 ;;
+            3103|10003|10086) old_slot=8086 ;;
         esac
         old_api_project="hanasand-mail-api-${old_slot}"
         sleep 5
