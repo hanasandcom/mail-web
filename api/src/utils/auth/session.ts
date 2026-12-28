@@ -22,7 +22,7 @@ export async function validateMailSession(req: FastifyRequest, reply: FastifyRep
         : ''
     const token = bearerToken || cookieSession?.token || ''
     const id = cookieSession ? cookieSession.id : headerId
-    if (!token || !id || id.length > 200) {
+    if (!token || (!cookieSession && !id) || (id && id.length > 200)) {
         return null
     }
     const identityUrl = (process.env.HANASAND_IDENTITY_SERVICE_URL || '').replace(/\/+$/, '')
@@ -105,7 +105,7 @@ export async function validateMailSession(req: FastifyRequest, reply: FastifyRep
 
     const session = await response.json().catch(() => null) as Session | null
     const userId = session?.user?.id
-    if (!session || !userId || userId !== id || session.user?.active !== true || session.user?.deletion_scheduled_at) return null
+    if (!session || !userId || (id && userId !== id) || session.user?.active !== true || session.user?.deletion_scheduled_at) return null
     if (session.refreshed?.token && session.refreshed.expires_at) {
         if (cookieSession) {
             const cookie = refreshedSessionCookie(req, session.refreshed.token, session.refreshed.expires_at)
@@ -140,6 +140,11 @@ function sessionFromCookies(req: FastifyRequest) {
     const id = cookieValue(cookieHeader, 'id')
     const mailToken = cookieValue(cookieHeader, 'mail_access_token')
     const sharedToken = cookieValue(cookieHeader, 'access_token')
+    // Without an account hint only the current shared login can select the account.
+    // Never revive a previous user's Mail-scoped token after logout or an account switch.
+    if (id === null && sharedToken && sharedToken.length <= 500 && mailToken !== '') {
+        return { id: undefined, token: sharedToken, fallbackToken: '' }
+    }
     const token = mailToken === null ? sharedToken : mailToken
     if (!id || id.length > 200 || !token || token.length > 500) return null
     const fallbackToken = mailToken !== null && sharedToken && sharedToken !== mailToken ? sharedToken : ''

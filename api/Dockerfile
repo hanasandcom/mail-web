@@ -11,5 +11,5 @@ COPY package.json tsconfig.json ./
 COPY src ./src
 USER bun
 EXPOSE 8081
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["bun", "-e", "fetch('http://127.0.0.1:8081/health').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+HEALTHCHECK --start-interval=1s --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["bun", "-e", "fetch('http://127.0.0.1:8081/health').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
 CMD ["bun", "src/index.ts"]

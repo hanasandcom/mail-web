@@ -339,3 +339,21 @@ test('never retries a proof that Identity may have consumed before a 503 or conn
         expect(sent).toEqual([{ error: 'Authentication service is temporarily unavailable.' }])
     }
 })
+
+test('only Identity can resolve a missing browser id from the shared login', async () => {
+    const calls: unknown[] = []
+    globalThis.fetch = (async (_, init) => {
+        calls.push(JSON.parse(String(init?.body)))
+        return Response.json({ user: { id: 'current', active: true } })
+    }) as typeof fetch
+    const validate = (cookie: string) => validateMailSession({
+        method: 'GET', url: '/api/mail/overview',
+        headers: { host: 'mail.hanasand.com', 'sec-fetch-site': 'same-origin', cookie },
+    } as never, {} as never)
+    expect(await validate('mail_access_token=previous')).toBeNull()
+    expect(await validate('id=; access_token=current')).toBeNull()
+    expect(await validate('access_token=a; access_token=b')).toBeNull()
+    expect((await validate('mail_access_token=previous; access_token=shared'))?.id).toBe('current')
+    expect(calls).toEqual([{ operation: 'validate', token: 'shared' }])
+    expect(await validate('id=someone-else; access_token=shared')).toBeNull()
+})

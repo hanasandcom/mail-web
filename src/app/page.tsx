@@ -13,8 +13,8 @@ type SearchParams = {
 export default async function Page(props: { searchParams: Promise<SearchParams> }) {
     const cookieStore = await cookies()
     const searchParams = await props.searchParams
-    const hasSession = Boolean(cookieStore.get('id')?.value
-        && (cookieStore.get('mail_access_token')?.value || cookieStore.get('access_token')?.value))
+    const hasSession = Boolean(cookieStore.get('access_token')?.value
+        || (cookieStore.get('id')?.value && cookieStore.get('mail_access_token')?.value))
     const expired = firstValue(searchParams.expired) === 'true'
     if (!hasSession || expired) {
         const mailboxUser = firstValue(searchParams.mailboxUser)
